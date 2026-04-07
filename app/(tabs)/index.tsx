@@ -1,98 +1,174 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
-
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import React, { useState, useCallback } from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  TouchableOpacity,
+  SafeAreaView,
+  StatusBar,
+} from "react-native";
+import { useFocusEffect, useNavigation, useRouter } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Menu, Search, Plus, FileText, Compass } from "lucide-react-native";
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const [notes, setNotes] = useState([]);
+  const router = useRouter();
+  const navigation = useNavigation();
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  // Fungsi untuk mengambil data dari AsyncStorage setiap kali halaman di-focus
+  const loadNotes = async () => {
+    try {
+      const storedData = await AsyncStorage.getItem("smart_notes");
+      if (storedData) {
+        setNotes(JSON.parse(storedData));
+      }
+    } catch (error) {
+      console.error("Failed to load notes", error);
+    }
+  };
+
+  useFocusEffect(
+    useCallback(() => {
+      loadNotes();
+    }, []),
+  );
+
+  const renderItem = ({ item }: { item: { id: string; tag: string; date: string; title: string; content: string } }) => (
+    <View style={styles.noteCard}>
+      <View style={styles.cardHeader}>
+        <View style={styles.tagBadge}>
+          <Text style={styles.tagText}>{item.tag.toUpperCase()}</Text>
+        </View>
+        <Text style={styles.dateText}>{item.date}</Text>
+      </View>
+      <Text style={styles.noteTitle}>{item.title}</Text>
+      <Text style={styles.noteDescription} numberOfLines={2}>
+        {item.content}
+      </Text>
+    </View>
+  );
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <StatusBar barStyle="dark-content" />
+
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => router.push("/(drawer)")}>
+          <Menu color="#1a1a1a" size={24} />
+        </TouchableOpacity>
+        <Text style={styles.logoText}>SmartNote</Text>
+        <View style={styles.avatarPlaceholder} />
+      </View>
+
+      <View style={styles.content}>
+        <Text style={styles.mainTitle}>Catatanku</Text>
+        <Text style={styles.subTitle}>
+          You have {notes.length} active thoughts today.
+        </Text>
+
+        {notes.length === 0 ? (
+          <View style={styles.emptyContainer}>
+            <Text style={styles.emptyText}>
+              No notes available. Tap + to create one.
+            </Text>
+          </View>
+        ) : (
+          <FlatList
+            data={notes}
+            keyExtractor={(item) => item.id}
+            renderItem={renderItem}
+            contentContainerStyle={styles.listContent}
+            showsVerticalScrollIndicator={false}
+          />
+        )}
+      </View>
+
+      {/* Floating Action Button */}
+      <TouchableOpacity
+        style={styles.fab}
+        onPress={() => router.push("/notes")}
+      >
+        <Plus color="#fff" size={30} />
+      </TouchableOpacity>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  container: { flex: 1, backgroundColor: "#f8f9fa" },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingVertical: 35,
   },
-  stepContainer: {
-    gap: 8,
+  logoText: { fontSize: 20, fontWeight: "800", color: "#1a1a1a" },
+  avatarPlaceholder: {
+    width: 35,
+    height: 35,
+    borderRadius: 17.5,
+    backgroundColor: "#333",
+  },
+  content: { flex: 1, paddingHorizontal: 20 },
+  mainTitle: {
+    fontSize: 34,
+    fontWeight: "800",
+    color: "#1a1a1a",
+    marginTop: 10,
+  },
+  subTitle: { fontSize: 14, color: "#7d7d7d", marginBottom: 25 },
+  listContent: { paddingBottom: 100 },
+  noteCard: {
+    backgroundColor: "#fff",
+    borderRadius: 20,
+    padding: 20,
+    marginBottom: 15,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 2,
+  },
+  cardHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  tagBadge: {
+    backgroundColor: "#eef2ff",
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  tagText: { color: "#4f46e5", fontSize: 10, fontWeight: "700" },
+  dateText: { color: "#9ca3af", fontSize: 12 },
+  noteTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#1a1a1a",
     marginBottom: 8,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  noteDescription: { fontSize: 14, color: "#4b5563", lineHeight: 20 },
+  emptyContainer: { flex: 1, justifyContent: "center", alignItems: "center" },
+  emptyText: { color: "#9ca3af" },
+  fab: {
+    position: "absolute",
+    right: 25,
+    bottom: 100, // Di atas Bottom Tab
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: "#3b82f6",
+    justifyContent: "center",
+    alignItems: "center",
+    elevation: 5,
+    shadowColor: "#3b82f6",
+    shadowOpacity: 0.3,
+    shadowRadius: 10,
   },
 });
