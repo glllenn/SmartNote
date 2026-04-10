@@ -112,7 +112,7 @@ export default function LoginScreen() {
         [
           {
             text: "Let's Go!",
-            onPress: () => router.replace("/(tabs)"),
+            onPress: () => router.replace("/drawer"),
           },
         ],
       );
